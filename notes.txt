@@ -1,0 +1,14 @@
+uvicorn app.main:app --reload
+
+
+
+
+
+
+
+User type	        Purpose
+SUPER_ADMIN	        Complete control of Jashaling
+ADMIN	            Administrative operations
+OPERATOR	        VPP monitoring and operations
+ENGINEER	        Technical and device management
+FINANCE	Financial   operations
