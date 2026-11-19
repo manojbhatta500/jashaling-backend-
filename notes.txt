@@ -15,27 +15,17 @@ FINANCE	Financial   operations
 
 
 
-Step 1: Authentication & Security (Password Hashing & JWT)
 
-    Why: Right now, users exist in your database, but their passwords 
-    need to be securely hashed using passlib[bcrypt], and users need a 
-    way to log in and receive a JWT (JSON Web Token).
+How the End-to-End Flow Feels
 
-    What to build:
+    Superadmin enters engineer@company.com + role (Engineer) ->
+    backend saves a pending, expiring invite and triggers an email with the one-time code.
 
-        A security utility file to hash incoming plain-text passwords and verify them during login.
+    Engineer submits engineer@company.com + code ->
+    backend confirms the invite is valid, unexpired, and unused.
 
-        A login endpoint (/auth/login) that checks credentials and issues a JWT token.
+    Engineer sets their password ->
+    backend hashes the password, creates the User with the Engineer role, and marks the invite used.
 
-        A dependency function (get_current_user) that protects your other routes
-        so only authenticated users (or specific roles like SuperAdmin) can access them.
-
-Step 2: Smart Box / Node Provisioning (Hardware Ownership)
-
-    Why: As you pointed out earlier, physical hardware cannot just inject itself into the system. An admin needs to provision a Smart Box first.
-
-    What to build:
-
-        A SQLAlchemy model for Nodes / Smart Boxes (tracking things like device ID, location—such as your school nodes in Dhangadhi—and which user owns or manages it).
-
-        An API route where an Admin can register a new hardware node and generate a secure API key or token specifically for that device.
+    Engineer logs in normally with email + password ->
+     backend verifies the hash and issues a JWT.
