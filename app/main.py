@@ -5,6 +5,8 @@ from app.seed import create_user_types
 
 from app.services.security import  make_hash,check_hash_value
 
+from app.services import mailer
+
 Base.metadata.create_all(bind=engine)
 
 create_user_types()
@@ -18,6 +20,12 @@ app.include_router(
 app.include_router(
         user.router
 )
+
+
+#mailer.send_demo_email("manoj.bhatta@yorksj.ac.uk","xyz")
+
+
+
 
 
 

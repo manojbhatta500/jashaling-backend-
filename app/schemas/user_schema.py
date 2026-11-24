@@ -14,5 +14,10 @@ class signin_payload(BaseModel):
     user_type:int    
 
 
+class Login_payload(BaseModel):
+    email: str
+    password: str    
+
+
 
     

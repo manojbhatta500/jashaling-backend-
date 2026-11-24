@@ -29,3 +29,10 @@ How the End-to-End Flow Feels
 
     Engineer logs in normally with email + password ->
      backend verifies the hash and issues a JWT.
+
+
+
+     {
+  "email" : "manojbhatta500@gmail.com",
+  "password":"admin000" 
+}
