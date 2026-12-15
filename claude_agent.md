@@ -200,3 +200,55 @@ previous-code: only the number of features was shown, not their names.
 updated-code: no app code changed, only growth_tracker.md and CLAUDE.md.
 tested: lines and tests counted from the real files. pytest not run, no python code changed.
 theme: 2 features so far : all_users, invite_cart.
+
+--------------------------------------------------------------------------------
+
+task : 0.11
+task-berief: checked POST /invite/verify + POST /invite/accept with normal and awkward inputs, fixed 5 weak spots
+             (app/services/invite.py, app/routers/invite.py)
+task-detail:
+  - spaces or a new line around the code are ignored (people copy it from the mail).
+  - invite lookup ignores capital letters in the email. POST /invite/ uses the same rule, so Big@x.com and big@x.com = one invite.
+  - accept : password with only spaces -> 400, password over 72 bytes -> 400 (bcrypt ignored the rest silently).
+  - accept : two requests at the same moment -> clean 400 "A user with this email already exists" instead of raw database error text.
+  - not changed : /user/login is still case sensitive for email. user is saved with the email as written in the invite.
+previous-code:
+  Invite.email == email , check_hash_value(hash, code) , only a "shorter then 8" password check.
+updated-code:
+  func.lower(Invite.email) == email.lower() , code.strip() , 2 extra password checks , except IntegrityError.
+tested: yes - about 30 manual probes on a temp db, then 5 new tests in tests/test_invite.py. full suite 34 passed.
+  not run against the real postgres.
+theme: onboarding endpoints are ready for flutter. next: make login ignore capital letters too, remove public signup.
+
+--------------------------------------------------------------------------------
+
+task : 0.12
+task-berief: login ignores capital letters in the email (app/services/user.py)
+task-detail:
+  - does_user_exists_by_mail : looks for the exact mail first, then the same mail with capital letters ignored.
+  - get_hash_password_by_email now uses does_user_exists_by_mail, so the password and the user always come from the same row.
+  - signup, invite and accept use the same function, so the same mail in other letters now counts as an existing user there too.
+  - password is still case sensitive. no data in the db was changed.
+previous-code:
+  select(Users).where(Users.email == email) in both functions.
+updated-code:
+  exact match first, then func.lower(Users.email) == email.lower().
+tested: yes - 5 new tests : login with any capitals, wrong password capitals 400, old accounts differing only in capitals
+  stay separate, signup duplicate, invite existing user 400. full suite 39 passed. not run against the real postgres.
+theme: email rule is the same everywhere now. next: remove public signup (anyone can make a Superadmin).
+
+--------------------------------------------------------------------------------
+
+task : 0.13
+task-berief: removed public signup (POST /user/signup)
+task-detail:
+  - anyone could call it and choose their own user_type, so anyone could become Superadmin. accounts now only come from invites.
+  - also removed the code only signup used : create_new_user_to_db, signin_payload, UserAlreadyExistsResponse.
+  - existing users are not touched.
+  - note : a brand new empty db now has no way to create the first Superadmin by api.
+previous-code:
+  POST /user/signup {email, password, user_type} -> user created, no token needed.
+updated-code:
+  route is gone -> 404. CLAUDE.md says there is no public signup.
+tested: yes - 2 signup tests replaced by 1 that checks 404 and that no user is created. full suite 38 passed.
+theme: invite is the only way in. next: protect POST + DELETE /user-types/, and a safe way to create the first Superadmin.

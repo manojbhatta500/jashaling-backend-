@@ -6,6 +6,7 @@ from app.services import auth
 from app.services import user_type as user_type_service
 from fastapi import Depends, HTTPException, status, APIRouter
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.exc import IntegrityError
 
 
 router = APIRouter(prefix="/invite",tags=["invite"])
@@ -93,6 +94,11 @@ def verify_invite(payload: invite_schema.verify_invite_payload):
 def accept_invite(payload: invite_schema.accept_invite_payload):
   if len(payload.password) < 8:
     raise HTTPException(status_code=400, detail="password cannot be less then 8 characters")
+  if payload.password.strip() == "":
+    raise HTTPException(status_code=400, detail="password cannot be only spaces")
+  # bcrypt ignores everything after 72 bytes, so we say no instead of cutting it silently
+  if len(payload.password.encode("utf-8")) > 72:
+    raise HTTPException(status_code=400, detail="password is too long, maximum is 72 characters")
 
   with SessionLocal() as db:
     try:
@@ -119,6 +125,10 @@ def accept_invite(payload: invite_schema.accept_invite_payload):
     except HTTPException:
       db.rollback()
       raise
+    except IntegrityError:
+      # two accepts at the same moment (double click) : only the first one creates the user
+      db.rollback()
+      raise HTTPException(status_code=400, detail="A user with this email already exists")
     except Exception as e:
       db.rollback()
       raise HTTPException(status_code=400, detail=str(e))

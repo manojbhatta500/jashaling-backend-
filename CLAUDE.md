@@ -74,6 +74,7 @@ Features so far:
 
 User types: Superadmin, Engineer, Operator, Admin, Consumer (seeded in `app/seed.py`).
 Invite flow: Superadmin `POST /invite/` → invitee `POST /invite/verify` → `POST /invite/accept` sets password → `POST /user/login`.
+There is no public signup. Accounts are only created by accepting an invite.
 One invite row per email: a pending invite blocks a new one (400), an expired invite is renewed in the same row.
 `notes.txt` holds the owner's plans and upcoming tasks.
 

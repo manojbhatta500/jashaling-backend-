@@ -160,3 +160,75 @@ def test_mail_failure_saves_nothing(client, superadmin_token, monkeypatch):
 
     with SessionLocal() as db:
         assert db.query(Invite).filter(Invite.email == "fail@test.com").count() == 0
+
+
+def accept_invite(client, email, code, password):
+    return client.post("/invite/accept", json={"email": email, "code": code, "password": password})
+
+
+def test_code_with_spaces_around_it_works(client, superadmin_token, sent_mails):
+    send_invite(client, superadmin_token, "spaces@test.com")
+    code = " " + sent_mails["spaces@test.com"] + "\n"
+    verify = client.post("/invite/verify", json={"email": "spaces@test.com", "code": code})
+    assert verify.status_code == 200
+    assert accept_invite(client, "spaces@test.com", code, "goodpass1").status_code == 200
+
+
+def test_email_capital_letters_do_not_matter(client, superadmin_token, sent_mails):
+    send_invite(client, superadmin_token, "Big.Name@test.com")
+    code = sent_mails["Big.Name@test.com"]
+
+    verify = client.post("/invite/verify", json={"email": "big.name@test.com", "code": code})
+    assert verify.status_code == 200
+    assert verify.json()["email"] == "Big.Name@test.com"
+
+    # same mail in other letters is still one invite
+    assert send_invite(client, superadmin_token, "BIG.name@test.com").status_code == 400
+
+    accept = accept_invite(client, "big.name@test.com", code, "goodpass1")
+    assert accept.status_code == 200
+    login_mail = accept.json()["user"]["email"]
+    login = client.post("/user/login", json={"email": login_mail, "password": "goodpass1"})
+    assert login.status_code == 200
+
+
+def test_code_capital_letters_do_matter(client, superadmin_token, sent_mails, monkeypatch):
+    monkeypatch.setattr("app.services.security.generate_password", lambda length: "aBcDeF12")
+    send_invite(client, superadmin_token, "codecase@test.com")
+    verify = client.post("/invite/verify", json={"email": "codecase@test.com", "code": "AbCdEf12"})
+    assert verify.status_code == 400
+
+
+def test_accept_bad_passwords(client, superadmin_token, sent_mails):
+    send_invite(client, superadmin_token, "badpw@test.com")
+    code = sent_mails["badpw@test.com"]
+
+    only_spaces = accept_invite(client, "badpw@test.com", code, " " * 8)
+    assert only_spaces.status_code == 400
+    assert only_spaces.json()["detail"] == "password cannot be only spaces"
+
+    too_long = accept_invite(client, "badpw@test.com", code, "x" * 73)
+    assert too_long.status_code == 400
+    assert "too long" in too_long.json()["detail"]
+
+    # a rejected password does not use up the code
+    assert accept_invite(client, "badpw@test.com", code, "x" * 72).status_code == 200
+
+
+def test_double_click_accept_gives_clean_error(client, superadmin_token, sent_mails, monkeypatch):
+    send_invite(client, superadmin_token, "double@test.com")
+    code = sent_mails["double@test.com"]
+    create_user_in_db("double@test.com", "firstpass1", "Engineer")
+
+    # act like the other request saved the user just after our "already exists" check
+    monkeypatch.setattr("app.services.user.does_user_exists_by_mail", lambda db, email: None)
+    response = accept_invite(client, "double@test.com", code, "secondpass1")
+    assert response.status_code == 400
+    assert response.json()["detail"] == "A user with this email already exists"
+
+
+def test_cannot_invite_existing_user_in_other_letters(client, superadmin_token, sent_mails):
+    create_user_in_db("Member@test.com", "goodpass1", "Engineer")
+    response = send_invite(client, superadmin_token, "member@test.com")
+    assert response.status_code == 400
+    assert response.json()["detail"] == "A user with this email already exists"

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, func
 from app.models.invite import Invite
 from app.models.user import Users
 from app.services import security
@@ -13,7 +13,7 @@ INVITE_EXPIRE_HOURS = 48
 def get_latest_unused_invite_by_mail(db:Session,email:str):
     statement = (
         select(Invite)
-        .where(Invite.email == email, Invite.is_used == False)
+        .where(func.lower(Invite.email) == email.lower(), Invite.is_used == False)
         .order_by(Invite.created_at.desc())
     )
     return db.execute(statement=statement).scalars().first()
@@ -23,7 +23,7 @@ def get_latest_invite_by_mail(db:Session,email:str):
     # used or not, the newest invite row for this mail
     statement = (
         select(Invite)
-        .where(Invite.email == email)
+        .where(func.lower(Invite.email) == email.lower())
         .order_by(Invite.created_at.desc())
     )
     return db.execute(statement=statement).scalars().first()
@@ -72,7 +72,8 @@ def check_invite_code(db:Session,email:str,code:str):
     if invite.expires_at < datetime.utcnow():
         return None, "invite code has expired, ask for a new invite"
 
-    is_correct_code = security.check_hash_value(invite.code_hash,code)
+    # people copy the code from the mail, so ignore spaces around it
+    is_correct_code = security.check_hash_value(invite.code_hash,code.strip())
     if is_correct_code == False:
         return None, "invalid invite code"
 

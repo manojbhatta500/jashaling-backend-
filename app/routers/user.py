@@ -22,34 +22,6 @@ router = APIRouter(prefix="/user",tags=["user"])
 
 
 
-@router.post('/signup')
-def signup(payload:user_schema.signin_payload):
-    with SessionLocal() as db:
-        try :
-            if len(payload.password) < 8:
-                    raise HTTPException(status_code=400, detail="password cannot be shorter then 8.")
-            
-            does_user_already_exist = user.does_user_exists_by_mail(db,payload.email)
-            if does_user_already_exist :
-                return user_schema.UserAlreadyExistsResponse(status="failed",message="user already exists by this mail")
-            else : 
-                covert_hash = security.make_hash(payload.password) 
-                user.create_new_user_to_db(db,payload,hash=covert_hash)
-
-                return {
-                     "status": "success",
-                     "message": "successfully  signed in new user"
-                }
-
-        except HTTPException:
-            db.rollback()
-            raise
-        except Exception as e:
-            db.rollback()
-            raise HTTPException(status_code=400, detail=str(e))                
-
-
-
 @router.post("/login")
 def login(payload: user_schema.Login_payload):
     print(f"debugging login logger : {payload.email}")
