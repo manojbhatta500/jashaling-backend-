@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 
-class UserAlreadyExistsResponse:
+class UserAlreadyExistsResponse(BaseModel):
     status: str
     message: str
 

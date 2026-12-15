@@ -65,29 +65,3 @@ def generate_password(length: int = 15) -> str:
   return "".join(chars)
 
 #print(generate_password(15))
-
-
-
-
-def send_invitation(
-    db: Session,
-    email: str,
-    password: str,
-    user_type_id: int = 5,
-):
-  existing_user = user.does_user_exists_by_mail(db, email)
-  if existing_user:
-    return False, "A user with this email already exists"
-
-  hashed_password = make_hash(password)
-  new_user = Users(
-      email=email,
-      password_hash=hashed_password,
-      user_type_id=user_type_id,
-  )
-  db.add(new_user)
-  db.commit()
-  db.refresh(new_user)
-
-  mailer.send_demo_email(email, password)
-  return True, "User created and invitation email sent"
